@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Ручная настройка {{ srv.name }} — VPN Admin{% endblock %}
+{% block content %}
+<style>
+  .step-card {
+    border-left: 3px solid var(--pico-primary);
+    padding: 1rem 1.2rem;
+    margin-bottom: 1rem;
+    background: var(--pico-card-background-color);
+    border-radius: 6px;
+  }
+  .step-card h4 { margin-top: 0; }
+  .step-num {
+    display: inline-block;
+    width: 26px; height: 26px;
+    line-height: 26px;
+    text-align: center;
+    border-radius: 50%;
+    background: var(--pico-primary);
+    color: var(--pico-primary-inverse);
+    font-weight: bold;
+    margin-right: 0.5rem;
+  }
+  .code-block {
+    position: relative;
+    background: rgba(0,0,0,0.45);
+    border-radius: 6px;
+    padding: 0.9rem 1rem;
+    margin: 0.7rem 0;
+  }
+  .code-block pre {
+    margin: 0; padding: 0;
+    background: transparent;
+    font-size: 0.85rem;
+    overflow: auto;
+    max-height: 500px;
+    white-space: pre;
+    color: #e6e6e6;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 0.5rem; right: 0.5rem;
+    padding: 0.25rem 0.7rem;
+    font-size: 0.78rem;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--pico-color);
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.18); }
+  .copy-btn.copied { background: rgba(46,160,67,0.3); }
+  .info-grid {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 0.4rem 1rem;
+    font-size: 0.9rem;
+    margin: 0.5rem 0;
+  }
+  .info-grid b { color: var(--pico-muted-color); font-weight: normal; }
+  .info-grid code { color: var(--pico-color); }
+</style>
+
+<p><a href="/servers/{{ srv.id }}" class="dim">← Назад к серверу</a></p>
+
+<h2>📋 Установка вручную: {{ srv.name }}</h2>
+<p class="dim">
+  Если кнопка «🚀 Provision» не сработала (например, у хостера блокируется PPA),
+  запусти команды ниже руками. Все значения уже подставлены под этот сервер.
+</p>
+
+<article class="card">
+  <h4>📌 Параметры этого сервера</h4>
+  <div class="info-grid">
+    <b>IP / hostname:</b><code>{{ srv.host }}</code>
+    <b>SSH-порт:</b><code>{{ srv.ssh_port }}</code>
+    <b>SSH-юзер:</b><code>{{ srv.ssh_user }}</code>
+    <b>AWG endpoint:</b><code>{{ srv.awg_endpoint }}</code>
+    <b>AWG-интерфейс:</b><code>{{ srv.awg_interface }}</code>
+    <b>Подсеть:</b><code>{{ srv.awg_subnet }}</code>
+    <b>Серверный IP в WG:</b><code>{{ server_addr }}</code>
+    <b>Порт:</b><code>{{ listen_port }}/udp</code>
+  </div>
+</article>
+
+<!-- Шаг 1 -->
+<div class="step-card">
+  <h4><span class="step-num">1</span>Зайти на VPS по SSH</h4>
+  <p>На своём компьютере (Mac/Linux/Windows) открой терминал и выполни:</p>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copy(this)">📋 Copy</button>
+<pre>ssh {{ srv.ssh_user }}@{{ srv.host }}</pre>
+  </div>
+  <small class="dim">Введёт пароль root (символы невидимы — это нормально). Все следующие команды выполняй внутри SSH-сессии.</small>
+</div>
+
+<!-- Шаг 2 -->
+<div class="step-card">
+  <h4><span class="step-num">2</span>Дождаться окончания cloud-init</h4>
+  <p>После создания нового VPS пакетный менеджер занят на 5-15 минут — пока хостер
+     ставит security-обновления. Эта команда повисит, пока он не освободится:</p>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copy(this)">📋 Copy</button>
+<pre>while pgrep -x apt-get >/dev/null || pgrep -x unattended-upgr >/dev/null; do echo "apt busy, ждём..."; sleep 5; done; echo "APT FREE"</pre>
+  </div>
+  <small class="dim">Когда увидишь <code>APT FREE</code> — переходи дальше.</small>
+</div>
+
+<!-- Шаг 3 -->
+<div class="step-card">
+  <h4><span class="step-num">3</span>Установить AmneziaWG</h4>
+  <p>Один блок — обновляет apt, добавляет PPA, ставит amneziawg, включает форвардинг.</p>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copy(this)">📋 Copy</button>
+<pre>export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y software-properties-common ca-certificates curl
+add-apt-repository -y ppa:amnezia/ppa
+apt-get update -y
+apt-get install -y amneziawg amneziawg-tools
+sysctl -w net.ipv4.ip_forward=1
+grep -q '^net.ipv4.ip_forward' /etc/sysctl.conf || echo 'net.ipv4.ip_forward=1' >> /etc/sysctl.conf
+which awg && echo "AWG_INSTALLED_OK" || echo "AWG_INSTALL_FAIL"</pre>
+  </div>
+  <small class="dim">
+    Должно закончиться <code>AWG_INSTALLED_OK</code>. Если <code>AWG_INSTALL_FAIL</code> —
+    у хостера блок на PPA, пиши мне.
+  </small>
+</div>
+
+<!-- Шаг 4 -->
+<div class="step-card">
+  <h4><span class="step-num">4</span>Создать конфиг и поднять интерфейс</h4>
+  <p>Один блок — генерит ключ сервера, создаёт <code>{{ srv.awg_config_path }}</code>,
+     поднимает интерфейс {{ srv.awg_interface }} и ставит автозагрузку.</p>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copy(this)">📋 Copy</button>
+<pre>mkdir -p /etc/amnezia/amneziawg
+chmod 700 /etc/amnezia/amneziawg
+SERVER_PRIV=$(awg genkey)
+DEF_IFACE=$(ip -4 route show default | awk '{print $5; exit}')
+
+cat > {{ srv.awg_config_path }} &lt;&lt;EOF
+[Interface]
+PrivateKey = $SERVER_PRIV
+Address = {{ server_addr }}
+ListenPort = {{ listen_port }}
+Jc = 4
+Jmin = 40
+Jmax = 70
+S1 = 50
+S2 = 100
+H1 = 1113905447
+H2 = 1473117892
+H3 = 1928132336
+H4 = 1626130754
+PostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -t nat -A POSTROUTING -o $DEF_IFACE -j MASQUERADE
+PostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -t nat -D POSTROUTING -o $DEF_IFACE -j MASQUERADE
+EOF
+chmod 600 {{ srv.awg_config_path }}
+
+systemctl enable --now awg-quick@{{ srv.awg_interface }}
+systemctl is-active awg-quick@{{ srv.awg_interface }} && echo "AWG_RUNNING_OK" || echo "AWG_RUN_FAIL"</pre>
+  </div>
+  <small class="dim">Должно закончиться <code>AWG_RUNNING_OK</code>.</small>
+</div>
+
+<!-- Шаг 5 -->
+<div class="step-card">
+  <h4><span class="step-num">5</span>Открыть UDP-порт в файрволе (если стоит UFW)</h4>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copy(this)">📋 Copy</button>
+<pre>command -v ufw && ufw allow {{ listen_port }}/udp || echo "UFW не установлен — пропускаем"</pre>
+  </div>
+</div>
+
+<!-- Шаг 6 -->
+<div class="step-card">
+  <h4><span class="step-num">6</span>Вернуться в админку и проверить</h4>
+  <p>Когда все 5 шагов прошли с зелёными ОК-сообщениями, нажми тут:</p>
+  <a href="/servers/{{ srv.id }}" role="button">🔍 Проверить через Test connection</a>
+  <p style="margin-top:0.7rem"><small class="dim">Все 5 пунктов в Test должны быть ✅. Если так —
+     сервер готов, выпускай ключи. Если что-то ❌ — пиши мне с выводом команд.</small></p>
+</div>
+
+<script>
+function copy(btn) {
+  const pre = btn.parentElement.querySelector('pre');
+  const text = pre.textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ Скопировано';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.classList.remove('copied');
+    }, 1500);
+  }).catch(err => {
+    alert('Не получилось скопировать: ' + err);
+  });
+}
+</script>
+{% endblock %}

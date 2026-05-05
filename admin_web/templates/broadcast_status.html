@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Прогресс рассылки — VPN Admin{% endblock %}
+{% block content %}
+<h2>Прогресс рассылки</h2>
+
+<article class="card">
+  <p>Job: <code>{{ job.id }}</code> · аудитория: <strong>{{ job.audience }}</strong></p>
+  <progress id="bar" value="{{ job.sent + job.failed }}" max="{{ job.total }}"></progress>
+  <p>
+    Отправлено: <strong id="sent">{{ job.sent }}</strong> /
+    Ошибок: <strong id="failed">{{ job.failed }}</strong> /
+    Всего: <strong>{{ job.total }}</strong>
+    <span id="status">{% if job.done %}· ✅ завершено{% else %}· ⏳ идёт{% endif %}</span>
+  </p>
+  <a href="/broadcast" role="button" class="outline">Новая рассылка</a>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const jobId = {{ job.id | tojson }};
+async function tick() {
+  try {
+    const r = await fetch(`/broadcast/status/${jobId}/progress`);
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById('sent').textContent = d.sent;
+    document.getElementById('failed').textContent = d.failed;
+    document.getElementById('bar').value = d.sent + d.failed;
+    if (d.done) {
+      document.getElementById('status').textContent = '· ✅ завершено';
+      return;
+    }
+    setTimeout(tick, 1500);
+  } catch (e) {
+    setTimeout(tick, 3000);
+  }
+}
+tick();
+</script>
+{% endblock %}

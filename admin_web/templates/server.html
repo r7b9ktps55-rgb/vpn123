@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Сервер — VPN Admin{% endblock %}
+{% block content %}
+<h2>Сервер</h2>
+
+{% if stats %}
+<div class="cards grid-3">
+  <article class="card"><small>Uptime</small><h4>{{ stats.uptime }}</h4></article>
+  <article class="card"><small>Load</small><h4 class="mono">{{ stats.load }}</h4></article>
+  <article class="card"><small>RAM</small><h4>{{ stats.mem_used_mb }} / {{ stats.mem_total_mb }} МБ</h4></article>
+  <article class="card"><small>Диск /</small><h4>{{ stats.disk_used_gb }}/{{ stats.disk_total_gb }} ГБ ({{ stats.disk_used_pct }}%)</h4></article>
+  <article class="card"><small>AmneziaWG</small><h4>{{ stats.awg_status }}</h4></article>
+  <article class="card"><small>Пиров</small><h4>{{ stats.awg_peers_active }} / {{ stats.awg_peers_total }}</h4></article>
+</div>
+{% else %}
+<article class="card error-box">Не удалось получить метрики сервера. Проверь SSH-доступ.</article>
+{% endif %}
+
+<article class="card">
+  <h4>Действия</h4>
+  <form method="post" action="/server/restart" onsubmit="return confirm('Перезапустить AmneziaWG?')">
+    <button type="submit" class="contrast">♻️ Перезапустить awg-quick@{{ srv.awg_interface if srv else 'awg0' }}</button>
+  </form>
+  <p class="dim"><small>Соединения краткосрочно сбросятся, клиенты переподключатся автоматически.</small></p>
+</article>
+
+<article class="card">
+  <h4>Пиры ({{ peers | length }})</h4>
+  {% if peers %}
+  <table class="striped">
+    <thead>
+      <tr><th>Public Key</th><th>Endpoint</th><th>Allowed IPs</th><th>Handshake</th><th>RX</th><th>TX</th></tr>
+    </thead>
+    <tbody>
+    {% for p in peers %}
+      <tr>
+        <td class="mono small">{{ p.pub[:18] }}…</td>
+        <td class="mono small">{{ p.endpoint or '—' }}</td>
+        <td class="mono small">{{ p.allowed }}</td>
+        <td>{{ p.handshake or 'нет' }}</td>
+        <td>{{ p.rx }}</td>
+        <td>{{ p.tx }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="dim">Нет пиров (или awg-вывод недоступен)</p>{% endif %}
+</article>
+
+<details>
+  <summary>📋 Сырой вывод <code>awg show {{ srv.awg_interface if srv else 'awg0' }}</code></summary>
+  <pre class="raw">{{ awg_text }}</pre>
+</details>
+{% endblock %}

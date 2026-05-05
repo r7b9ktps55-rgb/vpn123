@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Логи — VPN Admin{% endblock %}
+{% block content %}
+<h2>Логи</h2>
+
+<form method="get" action="/logs" class="filter-bar">
+  <select name="unit">
+    <option value="vpn-bot" {% if unit == "vpn-bot" %}selected{% endif %}>vpn-bot</option>
+    <option value="vpn-admin" {% if unit == "vpn-admin" %}selected{% endif %}>vpn-admin</option>
+  </select>
+  <select name="lines">
+    {% for n in [50, 100, 200, 500, 1000, 2000] %}
+    <option value="{{ n }}" {% if lines == n %}selected{% endif %}>{{ n }} строк</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Показать</button>
+  <button type="button" onclick="location.reload()" class="outline">🔄 Обновить</button>
+</form>
+
+<pre class="raw logs">{{ text }}</pre>
+{% endblock %}

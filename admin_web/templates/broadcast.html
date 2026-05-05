@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Рассылка — VPN Admin{% endblock %}
+{% block content %}
+<h2>Рассылка</h2>
+
+{% if flash %}<article class="card error-box">{{ flash }}</article>{% endif %}
+
+{% if not preview %}
+<article class="card">
+  <form method="post" action="/broadcast/preview">
+    <label>Аудитория
+      <select name="audience" required>
+        <option value="all">Все юзеры (без забаненных)</option>
+        <option value="active">С активной подпиской</option>
+        <option value="expired">С истёкшей подпиской</option>
+        <option value="trial_only">Триал использован, но не купили</option>
+      </select>
+    </label>
+    <label>Текст сообщения (поддерживается HTML)
+      <textarea name="text" rows="8" placeholder="Привет! У нас новость..." required></textarea>
+    </label>
+    <button type="submit">Превью</button>
+  </form>
+</article>
+{% else %}
+<article class="card">
+  <h4>Превью</h4>
+  <p>Аудитория: <strong>{{ preview.audience }}</strong></p>
+  <p>Получателей: <strong>{{ preview.total }}</strong></p>
+  <div class="msg-preview">{{ preview.text | safe }}</div>
+
+  <div class="grid-2" style="margin-top: 1rem;">
+    {% if preview.total > 0 %}
+    <form method="post" action="/broadcast/send">
+      <input type="hidden" name="audience" value="{{ preview.audience }}">
+      <input type="hidden" name="text" value="{{ preview.text }}">
+      <button type="submit" class="contrast"
+              onclick="return confirm('Отправить {{ preview.total }} сообщений?')">
+        🚀 Отправить ({{ preview.total }})
+      </button>
+    </form>
+    {% endif %}
+    <form method="get" action="/broadcast">
+      <button type="submit" class="outline">✏️ Переписать</button>
+    </form>
+  </div>
+</article>
+{% endif %}
+{% endblock %}

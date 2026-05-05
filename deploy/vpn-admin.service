@@ -1,0 +1,18 @@
+[Unit]
+Description=VPN Bot Web Admin Panel
+After=network-online.target vpn-bot.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/vpn_bot
+EnvironmentFile=/opt/vpn_bot/.env
+ExecStart=/opt/vpn_bot/venv/bin/python -m admin_web.main
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

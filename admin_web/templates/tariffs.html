@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Тарифы — VPN Admin{% endblock %}
+{% block content %}
+<h2>Тарифы</h2>
+{% if flash %}<article class="card error-box">{{ flash }}</article>{% endif %}
+
+<p class="dim">Изменения сохраняются в БД (таблица <code>tariff_overrides</code>) и применяются сразу.
+После рестарта бота переопределённые значения подтянутся автоматически.</p>
+
+{% for r in rows %}
+<article class="card">
+  <hgroup>
+    <h4>{{ r.code }} {% if r.overridden %}<span class="tag tag-yellow">переопределён</span>{% endif %}</h4>
+    <p class="dim">{{ r.label }}</p>
+  </hgroup>
+  <form method="post" action="/tariffs/{{ r.code }}/save">
+    <div class="grid-3">
+      <label>Название
+        <input type="text" name="label" value="{{ r.label }}" required>
+      </label>
+      <label>Дней
+        <input type="number" name="days" min="1" max="3650" value="{{ r.days }}" required>
+      </label>
+      <label>Цена ₽
+        <input type="number" name="price_rub" min="0" value="{{ r.price_rub }}" required>
+      </label>
+      <label>Цена ⭐ Stars
+        <input type="number" name="price_stars" min="0" value="{{ r.price_stars }}" required>
+      </label>
+      <label>Цена USD
+        <input type="number" name="price_usd" min="0" step="0.01" value="{{ r.price_usd }}" required>
+      </label>
+    </div>
+    <div class="row">
+      <button type="submit">💾 Сохранить</button>
+      {% if r.overridden %}
+      <button type="submit" class="outline" formaction="/tariffs/{{ r.code }}/reset">↺ Сбросить</button>
+      {% endif %}
+    </div>
+  </form>
+</article>
+{% endfor %}
+{% endblock %}

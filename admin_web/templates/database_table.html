@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ table }} — VPN Admin{% endblock %}
+{% block content %}
+<nav><a href="/db" class="dim">← Все таблицы</a></nav>
+<h2>{{ table }} <small class="dim">{{ total }}</small></h2>
+
+<form method="get" action="/db/{{ table }}" class="filter-bar">
+  <input type="search" name="q" value="{{ q }}" placeholder="поиск по строкам или id">
+  <button type="submit">Найти</button>
+  <a href="/db/{{ table }}/export.csv" role="button" class="outline">⬇ CSV</a>
+</form>
+
+<div class="table-scroll">
+<table class="striped">
+  <thead>
+    <tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% for c in cols %}
+      <td class="mono small">
+        {% set v = row[c] %}
+        {% if v is none %}<span class="dim">null</span>
+        {% elif v is sameas true %}true
+        {% elif v is sameas false %}false
+        {% else %}{{ v }}{% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<nav class="pager">
+  {% if has_prev %}<a href="?q={{ q }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="dim">Стр. {{ page }}</span>
+  {% if has_next %}<a href="?q={{ q }}&page={{ page + 1 }}">Вперёд →</a>{% endif %}
+</nav>
+{% endblock %}

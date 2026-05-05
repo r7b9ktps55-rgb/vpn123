@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Вход — VPN Admin</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main class="container login-page">
+  <article style="max-width:420px;margin:10vh auto;">
+    <hgroup>
+      <h2>🔒 VPN Admin</h2>
+      <p>Вход в панель управления</p>
+    </hgroup>
+    {% if error %}
+    <div class="error-box">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/login">
+      <label>Логин
+        <input type="text" name="username" autocomplete="username" autofocus required>
+      </label>
+      <label>Пароль
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      {% if totp_enabled %}
+      <label>Код из аутентификатора
+        <input type="text"
+               name="totp"
+               inputmode="numeric"
+               pattern="[0-9]{6}"
+               maxlength="6"
+               autocomplete="one-time-code"
+               placeholder="123456"
+               required>
+      </label>
+      <small class="dim">6-значный код из Google Authenticator / Authy / 1Password</small>
+      {% endif %}
+      <button type="submit">Войти</button>
+    </form>
+  </article>
+</main>
+</body>
+</html>

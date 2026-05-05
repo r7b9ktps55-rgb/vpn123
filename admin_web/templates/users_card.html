@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}{{ u.first_name or u.tg_id }} — VPN Admin{% endblock %}
+{% block content %}
+<nav><a href="/users" class="dim">← Все юзеры</a></nav>
+
+<hgroup>
+  <h2>{{ u.first_name or '—' }} <small class="dim">@{{ u.username or '—' }}</small></h2>
+  <p class="mono dim">tg_id: {{ u.tg_id }} · id: {{ u.id }} · создан {{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else '' }}</p>
+</hgroup>
+
+<div class="cards grid-3">
+  <article class="card">
+    <small>Подписка</small>
+    {% if sub %}
+      <h4>Активна · {{ sub.tariff_code }}</h4>
+      <p>До: <strong>{{ sub.expires_at.strftime('%Y-%m-%d %H:%M') }}</strong><br>
+      Осталось: <strong>{{ days_left }} дн.</strong></p>
+    {% else %}
+      <h4 class="dim">Нет</h4>
+      <p>{% if u.trial_used %}Триал использован{% else %}Триал доступен{% endif %}</p>
+    {% endif %}
+  </article>
+
+  <article class="card">
+    <small>Заплатил всего</small>
+    {% if paid %}
+      {% for cur, amt in paid %}
+      <h4>
+        {% if cur == "XTR" %}{{ amt }} ⭐
+        {% elif cur == "RUB" %}{{ amt / 100 }} ₽
+        {% else %}{{ amt }} {{ cur }}{% endif %}
+      </h4>
+      {% endfor %}
+    {% else %}
+      <h4 class="dim">0</h4>
+    {% endif %}
+  </article>
+
+  <article class="card">
+    <small>VPN-ключи</small>
+    <h4>{{ keys | length }} <small class="dim">({{ keys | selectattr('is_active') | list | length }} активных)</small></h4>
+  </article>
+</div>
+
+<article class="card">
+  <h4>Подписку</h4>
+  <div class="grid-2">
+    <form method="post" action="/users/{{ u.id }}/grant" class="row">
+      <select name="tariff_code">
+        <option value="manual">manual</option>
+        {% for code, t in tariffs.items() %}<option value="{{ code }}">{{ code }} · {{ t.label }}</option>{% endfor %}
+        <option value="bonus">bonus</option>
+      </select>
+      <input type="number" name="days" min="1" max="3650" value="30" required>
+      <button type="submit">➕ Выдать / продлить</button>
+    </form>
+
+    <form method="post" action="/users/{{ u.id }}/revoke"
+          onsubmit="return confirm('Снять подписку и заморозить ключи?')">
+      <button type="submit" class="contrast">🗑 Снять подписку</button>
+    </form>
+  </div>
+
+  <div class="grid-2" style="margin-top: 1rem;">
+    <form method="post" action="/users/{{ u.id }}/bonus" class="row">
+      <input type="number" name="days" min="1" max="365" value="7" required>
+      <button type="submit" class="outline">🎁 Бонус-дни</button>
+    </form>
+
+    <form method="post" action="/users/{{ u.id }}/{% if u.is_banned %}unban{% else %}ban{% endif %}"
+          onsubmit="return confirm('{% if u.is_banned %}Разбанить?{% else %}Забанить и заморозить ключи?{% endif %}')">
+      <button type="submit" class="{% if u.is_banned %}outline{% else %}contrast{% endif %}">
+        {% if u.is_banned %}✅ Разбанить{% else %}⛔ Забанить{% endif %}
+      </button>
+    </form>
+  </div>
+
+  <div class="grid-2" style="margin-top: 1rem;">
+    <form method="post" action="/users/{{ u.id }}/freeze">
+      <button type="submit" class="outline">🔒 Заморозить ключи</button>
+    </form>
+    <form method="post" action="/users/{{ u.id }}/unfreeze">
+      <button type="submit" class="outline">🔓 Разморозить ключи</button>
+    </form>
+  </div>
+</article>
+
+<article class="card">
+  <h4>Подписки <small class="dim">{{ sub_history | length }}</small></h4>
+  {% if sub_history %}
+  <table class="striped">
+    <thead><tr><th>Тариф</th><th>Старт</th><th>Конец</th><th>Активна</th></tr></thead>
+    <tbody>
+    {% for s in sub_history %}
+      <tr>
+        <td>{{ s.tariff_code }}</td>
+        <td class="mono">{{ s.starts_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="mono">{{ s.expires_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{% if s.is_active %}<span class="tag tag-green">да</span>{% else %}<span class="tag">нет</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="dim">Не было</p>{% endif %}
+</article>
+
+<article class="card">
+  <h4>Платежи <small class="dim">{{ payments | length }}</small></h4>
+  {% if payments %}
+  <table class="striped">
+    <thead><tr><th>Дата</th><th>Метод</th><th>Тариф</th><th>Сумма</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for p in payments %}
+      <tr>
+        <td class="mono">{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ p.method }}</td>
+        <td>{{ p.tariff_code }}</td>
+        <td>
+          {% if p.currency == "XTR" %}{{ p.amount }} ⭐
+          {% elif p.currency == "RUB" %}{{ p.amount / 100 }} ₽
+          {% else %}{{ p.amount }} {{ p.currency }}{% endif %}
+        </td>
+        <td>
+          {% if p.status == "paid" %}<span class="tag tag-green">paid</span>
+          {% elif p.status == "pending" %}<span class="tag tag-yellow">pending</span>
+          {% else %}<span class="tag">{{ p.status }}</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="dim">Не было</p>{% endif %}
+</article>
+
+<article class="card">
+  <h4>Ключи</h4>
+
+  <form method="post" action="/users/{{ u.id }}/issue_key" class="row" style="margin-bottom:1rem">
+    <select name="server_id">
+      <option value="">🎲 Авто (балансировщик)</option>
+      {% for s in active_servers %}
+        <option value="{{ s.id }}">{{ s.name }} · {{ s.host }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">➕ Выдать новый ключ</button>
+  </form>
+
+  {% if keys %}
+  <table class="striped">
+    <thead><tr><th>Имя</th><th>Сервер</th><th>Адрес</th><th>Активен</th><th>Создан</th><th></th></tr></thead>
+    <tbody>
+    {% for k in keys %}
+      <tr>
+        <td>{{ k.name }}</td>
+        <td>
+          {% if k.server_id and servers_map.get(k.server_id) %}
+            {{ servers_map[k.server_id].name }}
+          {% else %}<span class="dim">—</span>{% endif %}
+        </td>
+        <td class="mono">{{ k.address }}</td>
+        <td>{% if k.is_active %}<span class="tag tag-green">да</span>{% else %}<span class="tag">нет</span>{% endif %}</td>
+        <td class="mono dim">{{ k.created_at.strftime('%Y-%m-%d') if k.created_at else '' }}</td>
+        <td>
+          <form method="post" action="/users/{{ u.id }}/keys/{{ k.id }}/delete"
+                style="display:inline"
+                onsubmit="return confirm('Удалить ключ {{ k.name }} с сервера и из БД?')">
+            <button type="submit" class="outline contrast small">🗑</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="dim">Не было</p>{% endif %}
+</article>
+{% endblock %}

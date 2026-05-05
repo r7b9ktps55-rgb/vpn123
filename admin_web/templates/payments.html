@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Платежи — VPN Admin{% endblock %}
+{% block content %}
+<h2>Платежи <small class="dim">{{ total }}</small></h2>
+
+<form method="get" action="/payments" class="filter-bar">
+  <select name="status">
+    <option value="" {% if not status %}selected{% endif %}>Все статусы</option>
+    <option value="paid" {% if status == "paid" %}selected{% endif %}>Оплаченные</option>
+    <option value="pending" {% if status == "pending" %}selected{% endif %}>Ожидают</option>
+    <option value="failed" {% if status == "failed" %}selected{% endif %}>Провалены</option>
+    <option value="expired" {% if status == "expired" %}selected{% endif %}>Истёкшие</option>
+  </select>
+  <select name="method">
+    <option value="" {% if not method %}selected{% endif %}>Все методы</option>
+    <option value="stars" {% if method == "stars" %}selected{% endif %}>Stars</option>
+    <option value="crypto" {% if method == "crypto" %}selected{% endif %}>CryptoBot</option>
+    <option value="yookassa" {% if method == "yookassa" %}selected{% endif %}>YooKassa</option>
+  </select>
+  <select name="days">
+    {% for d in [7, 30, 90, 180, 365] %}
+    <option value="{{ d }}" {% if days == d %}selected{% endif %}>{{ d }} дней</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Применить</button>
+</form>
+
+{% if sums %}
+<div class="cards grid-3">
+  {% for cur, cnt, amt in sums %}
+  <article class="card">
+    <small>Поступило ({{ cur }})</small>
+    <h3>
+      {% if cur == "XTR" %}{{ amt }} ⭐
+      {% elif cur == "RUB" %}{{ amt / 100 }} ₽
+      {% else %}{{ amt }} {{ cur }}{% endif %}
+    </h3>
+    <small class="dim">{{ cnt }} платежей</small>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+
+<table class="striped">
+  <thead>
+    <tr><th>Дата</th><th>Юзер</th><th>Метод</th><th>Тариф</th><th>Сумма</th><th>Статус</th><th>External</th></tr>
+  </thead>
+  <tbody>
+  {% for pay, user in rows %}
+    <tr>
+      <td class="mono">{{ pay.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td><a href="/users/{{ user.id }}">{{ user.first_name or user.tg_id }}</a></td>
+      <td>{{ pay.method }}</td>
+      <td>{{ pay.tariff_code }}</td>
+      <td>
+        {% if pay.currency == "XTR" %}{{ pay.amount }} ⭐
+        {% elif pay.currency == "RUB" %}{{ pay.amount / 100 }} ₽
+        {% else %}{{ pay.amount }} {{ pay.currency }}{% endif %}
+      </td>
+      <td>
+        {% if pay.status == "paid" %}<span class="tag tag-green">paid</span>
+        {% elif pay.status == "pending" %}<span class="tag tag-yellow">pending</span>
+        {% else %}<span class="tag">{{ pay.status }}</span>{% endif %}
+      </td>
+      <td class="mono dim">{{ pay.external_id or '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<nav class="pager">
+  {% if has_prev %}<a href="?status={{ status }}&method={{ method }}&days={{ days }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="dim">Стр. {{ page }}</span>
+  {% if has_next %}<a href="?status={{ status }}&method={{ method }}&days={{ days }}&page={{ page + 1 }}">Вперёд →</a>{% endif %}
+</nav>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Промокод {{ promo.code }} — VPN Admin{% endblock %}
+{% block content %}
+<p><a href="/promos">« Все промокоды</a></p>
+
+<h2>{{ promo.code }}
+  {% if promo.is_active %}<span class="tag tag-green">активен</span>
+  {% else %}<span class="tag">выключен</span>{% endif %}
+</h2>
+
+{% if flash %}<article class="card error-box">{{ flash }}</article>{% endif %}
+
+<article class="card">
+  <h4>Параметры</h4>
+  <form method="post" action="/promos/{{ promo.id }}/save">
+    <div class="grid-2">
+      <div>
+        <label>Тип
+          <input type="text" value="
+          {%- if promo.kind == 'percent' -%}% скидки
+          {%- elif promo.kind == 'fixed_rub' -%}₽ скидки
+          {%- elif promo.kind == 'days' -%}бонусные дни
+          {%- else -%}{{ promo.kind }}{%- endif -%}" disabled>
+          <small class="dim">Тип нельзя менять — только пересоздать промокод</small>
+        </label>
+      </div>
+      <label>Значение
+        <input type="number" name="value" min="1" required value="{{ promo.value }}">
+      </label>
+    </div>
+    <label>Описание
+      <input type="text" name="description" maxlength="255" value="{{ promo.description or '' }}">
+    </label>
+    <div class="grid-3">
+      <label>Лимит использований (всего)
+        <input type="text" name="max_uses" value="{{ promo.max_uses if promo.max_uses else '' }}" placeholder="∞">
+      </label>
+      <label>На одного юзера
+        <input type="number" name="max_uses_per_user" min="1" max="100" value="{{ promo.max_uses_per_user }}">
+      </label>
+      <label>Истекает (UTC)
+        <input type="datetime-local" name="expires_at" value="{{ expires_input }}">
+      </label>
+    </div>
+    <label>Применяется к тарифам (через запятую)
+      <input type="text" name="applies_to" placeholder="пусто = ко всем" value="{{ promo.applies_to or '' }}">
+    </label>
+    <small class="dim">Коды:
+      {% for t in tariffs %}<code>{{ t.code }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+    </small>
+    <div class="row">
+      <button type="submit">💾 Сохранить</button>
+      <button type="submit" formaction="/promos/{{ promo.id }}/toggle" class="outline">
+        {% if promo.is_active %}🔴 Выключить{% else %}🟢 Включить{% endif %}
+      </button>
+      <button type="submit"
+              formaction="/promos/{{ promo.id }}/delete"
+              class="outline contrast"
+              onclick="return confirm('Удалить промокод? Применения останутся в истории, но без привязки к коду.')">
+        🗑 Удалить
+      </button>
+    </div>
+  </form>
+</article>
+
+<article class="card">
+  <h4>Использования ({{ redemptions|length }})</h4>
+  {% if not redemptions %}
+  <p class="dim">Промокод ещё ни разу не применяли.</p>
+  {% else %}
+  <div class="table-scroll">
+  <table class="striped">
+    <thead>
+      <tr>
+        <th>Когда</th>
+        <th>Юзер</th>
+        <th>Тариф</th>
+        <th>Скидка</th>
+        <th>Бонус дней</th>
+        <th>Платёж</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in redemptions %}
+      {% set u = users_map.get(r.user_id) %}
+      <tr>
+        <td><small>{{ r.redeemed_at.strftime('%Y-%m-%d %H:%M') }}</small></td>
+        <td>
+          {% if u %}<a href="/users/{{ u.id }}">{{ u.first_name or u.username or u.tg_id }}</a>
+          {% else %}<span class="dim">deleted</span>{% endif %}
+        </td>
+        <td>{{ r.tariff_code or '—' }}</td>
+        <td>{% if r.discount_amount %}{{ r.discount_amount }}{% else %}—{% endif %}</td>
+        <td>{% if r.bonus_days %}+{{ r.bonus_days }}{% else %}—{% endif %}</td>
+        <td>
+          {% if r.payment_id %}<a href="/payments?q={{ r.payment_id }}">#{{ r.payment_id }}</a>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Сервер {{ srv.name }} — VPN Admin{% endblock %}
+{% block content %}
+<p><a href="/servers">« Все серверы</a></p>
+
+<h2>{{ srv.name }}
+  {% if srv.is_default %}<span class="tag tag-yellow">default</span>{% endif %}
+  {% if srv.is_active %}<span class="tag tag-green">active</span>{% else %}<span class="tag tag-red">off</span>{% endif %}
+  {% if srv.is_visible %}<span class="tag tag-green">видим юзерам</span>{% else %}<span class="tag">скрыт</span>{% endif %}
+</h2>
+<p class="dim">Активных ключей на сервере: <b>{{ keys_count }}</b></p>
+
+{% if flash %}<article class="card error-box">{{ flash }}</article>{% endif %}
+
+{% if provision_job %}
+<article class="card" id="provision-status-card">
+  <h4 id="provision-title">
+    {% if provision_job.running %}⚙️ Provision идёт…
+    {% elif provision_job.ok %}✅ Provision: успешно завершён
+    {% else %}❌ Provision: упал{% endif %}
+  </h4>
+  <div id="provision-spinner" {% if not provision_job.running %}style="display:none"{% endif %}>
+    <progress></progress>
+    <small class="dim">Страница автообновится сама. Можешь не ждать на ней — открой и закрой.</small>
+  </div>
+  <pre class="raw" id="provision-log" style="max-height:400px;overflow:auto">{{ provision_job.log }}</pre>
+</article>
+<script>
+(function() {
+  const sid = {{ srv.id }};
+  let stop = false;
+  async function poll() {
+    if (stop) return;
+    try {
+      const r = await fetch('/servers/' + sid + '/provision_status');
+      const j = await r.json();
+      const title = document.getElementById('provision-title');
+      const log = document.getElementById('provision-log');
+      const spin = document.getElementById('provision-spinner');
+      if (j.running) {
+        title.textContent = '⚙️ Provision идёт…';
+        if (spin) spin.style.display = '';
+      } else if (j.ok) {
+        title.textContent = '✅ Provision: успешно завершён';
+        if (spin) spin.style.display = 'none';
+        stop = true;
+        // обновим страницу, чтобы пересчитались статусы и тесты
+        setTimeout(() => location.reload(), 1500);
+      } else if (j.ok === false) {
+        title.textContent = '❌ Provision: упал';
+        if (spin) spin.style.display = 'none';
+        stop = true;
+      }
+      if (j.log) {
+        log.textContent = j.log;
+        log.scrollTop = log.scrollHeight;
+      }
+    } catch (_) {}
+    if (!stop) setTimeout(poll, 3000);
+  }
+  setTimeout(poll, 3000);
+})();
+</script>
+{% endif %}
+
+{% if test_result %}
+<article class="card">
+  <h4>🔍 Test connection</h4>
+  {% if test_result.error %}
+  <div class="error-box">❌ {{ test_result.error }}</div>
+  {% endif %}
+  <ul>
+    <li>SSH: {% if test_result.ssh_ok %}✅{% else %}❌{% endif %}</li>
+    <li>AmneziaWG установлен: {% if test_result.awg_installed %}✅{% else %}❌{% endif %}</li>
+    <li>Конфиг читается: {% if test_result.config_readable %}✅{% else %}❌{% endif %}</li>
+    <li>Интерфейс {{ srv.awg_interface }} поднят: {% if test_result.interface_up %}✅{% else %}❌{% endif %}</li>
+    <li>Пиров на сервере: <b>{{ test_result.peer_count }}</b></li>
+  </ul>
+</article>
+{% endif %}
+
+{% if install_log %}
+<article class="card">
+  <h4>{{ install_log.title or '📦 Установка AmneziaWG' }}: {% if install_log.ok %}✅ успешно{% else %}❌ ошибка{% endif %}</h4>
+  <pre class="raw">{{ install_log.log }}</pre>
+</article>
+{% endif %}
+
+<article class="card">
+  <h4>Действия</h4>
+  <p class="dim">
+    Для нового сервера: нажми <b>«🚀 Provision»</b> — это поставит AmneziaWG, создаст конфиг,
+    откроет порт, поднимет интерфейс и сделает автозагрузку. После этого сразу запусти «Test connection» — должны быть все ✅.
+  </p>
+  <div class="row">
+    <form method="post" action="/servers/{{ srv.id }}/provision"
+          style="display:inline"
+          onsubmit="return confirm('Полная настройка AmneziaWG на сервере. Может занять 5-15 минут (зависит от хостера).')">
+      <button type="submit">🚀 Provision (авто)</button>
+    </form>
+    <a href="/servers/{{ srv.id }}/manual" role="button" class="outline">📋 Manual setup (вручную)</a>
+    <form method="post" action="/servers/{{ srv.id }}/test" style="display:inline">
+      <button type="submit" class="outline">🔍 Test connection</button>
+    </form>
+    <details style="display:inline-block">
+      <summary class="outline" role="button" style="display:inline-block">⚙️ Ещё</summary>
+      <div style="margin-top:.5rem">
+        <form method="post" action="/servers/{{ srv.id }}/install_awg"
+              style="display:inline"
+              onsubmit="return confirm('Только установить пакет AmneziaWG (без создания конфига)?')">
+          <button type="submit" class="outline small">📦 Только install (без конфига)</button>
+        </form>
+        <form method="post" action="/servers/{{ srv.id }}/toggle_active" style="display:inline">
+          <button type="submit" class="outline small">
+            {% if srv.is_active %}⏸ Отключить{% else %}▶️ Включить{% endif %}
+          </button>
+        </form>
+        {% if not srv.is_default %}
+        <form method="post" action="/servers/{{ srv.id }}/set_default" style="display:inline">
+          <button type="submit" class="outline small">⭐ Сделать default</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/servers/{{ srv.id }}/delete"
+              style="display:inline"
+              onsubmit="return confirm('Удалить сервер? Удаление возможно только если на нём нет ключей.')">
+          <button type="submit" class="outline contrast small">🗑 Удалить</button>
+        </form>
+      </div>
+    </details>
+  </div>
+</article>
+
+<article class="card">
+  <h4>Параметры</h4>
+  <form method="post" action="/servers/{{ srv.id }}/save">
+    <div class="grid-2">
+      <label>Название
+        <input type="text" name="name" required value="{{ srv.name }}">
+      </label>
+      <label>IP / hostname
+        <input type="text" name="host" required value="{{ srv.host }}">
+      </label>
+    </div>
+    <div class="grid-3">
+      <label>SSH-порт
+        <input type="number" name="ssh_port" value="{{ srv.ssh_port }}" min="1" max="65535">
+      </label>
+      <label>SSH-юзер
+        <input type="text" name="ssh_user" value="{{ srv.ssh_user }}">
+      </label>
+      <label>SSH-аутентификация
+        <select name="ssh_auth" onchange="toggleAuthDetail(this.value)">
+          <option value="password" {% if srv.ssh_auth == 'password' %}selected{% endif %}>Пароль</option>
+          <option value="key" {% if srv.ssh_auth == 'key' %}selected{% endif %}>Ключ</option>
+        </select>
+      </label>
+    </div>
+    <label class="auth-password" style="display:{% if srv.ssh_auth == 'password' %}block{% else %}none{% endif %}">
+      SSH-пароль <small class="dim">(оставь пустым, чтобы не менять; впиши новый или ******** = старый)</small>
+      <input type="password" name="ssh_password" autocomplete="new-password" placeholder="••••••••">
+    </label>
+    <label class="auth-key" style="display:{% if srv.ssh_auth == 'key' %}block{% else %}none{% endif %}">
+      Путь к SSH-ключу
+      <input type="text" name="ssh_key_path" value="{{ srv.ssh_key_path or '' }}">
+    </label>
+
+    <div class="grid-2">
+      <label>AWG endpoint (для клиентов)
+        <input type="text" name="awg_endpoint" value="{{ srv.awg_endpoint }}">
+      </label>
+      <label>AWG интерфейс
+        <input type="text" name="awg_interface" value="{{ srv.awg_interface }}">
+      </label>
+      <label>Путь к awg-конфигу
+        <input type="text" name="awg_config_path" value="{{ srv.awg_config_path }}">
+      </label>
+      <label>DNS для клиентов
+        <input type="text" name="awg_client_dns" value="{{ srv.awg_client_dns }}">
+      </label>
+      <label>Подсеть AWG
+        <input type="text" name="awg_subnet" value="{{ srv.awg_subnet }}">
+      </label>
+      <label>Лимит ключей (∞ если пусто)
+        <input type="text" name="max_keys" value="{{ srv.max_keys if srv.max_keys else '' }}">
+      </label>
+    </div>
+
+    <div class="grid-2">
+      <label>
+        <input type="checkbox" name="is_visible" value="1" {% if srv.is_visible %}checked{% endif %}>
+        Показывать юзеру в меню выбора локации
+      </label>
+      <label>Заметки
+        <input type="text" name="notes" value="{{ srv.notes or '' }}" maxlength="512">
+      </label>
+    </div>
+    <button type="submit">💾 Сохранить</button>
+  </form>
+</article>
+
+<script>
+function toggleAuthDetail(v) {
+  document.querySelectorAll('.auth-password').forEach(e => e.style.display = (v === 'password' ? 'block' : 'none'));
+  document.querySelectorAll('.auth-key').forEach(e => e.style.display = (v === 'key' ? 'block' : 'none'));
+}
+</script>
+{% endblock %}

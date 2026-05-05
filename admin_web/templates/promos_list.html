@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Промокоды — VPN Admin{% endblock %}
+{% block content %}
+<h2>Промокоды</h2>
+{% if flash %}<article class="card error-box">{{ flash }}</article>{% endif %}
+
+<article class="card">
+  <h4>➕ Создать промокод</h4>
+  <form method="post" action="/promos/create">
+    <div class="grid-3">
+      <label>Код
+        <input type="text" name="code" required maxlength="32" placeholder="SUMMER10" style="text-transform:uppercase">
+      </label>
+      <label>Тип
+        <select name="kind" required>
+          <option value="percent">% скидки</option>
+          <option value="fixed_rub">₽ скидки</option>
+          <option value="days">бонусные дни</option>
+        </select>
+      </label>
+      <label>Значение
+        <input type="number" name="value" min="1" required placeholder="10">
+      </label>
+    </div>
+    <label>Описание (опционально)
+      <input type="text" name="description" maxlength="255" placeholder="Летняя акция">
+    </label>
+    <div class="grid-3">
+      <label>Лимит использований (всего)
+        <input type="text" name="max_uses" placeholder="100 (пусто = ∞)">
+      </label>
+      <label>Лимит на одного юзера
+        <input type="number" name="max_uses_per_user" min="1" max="100" value="1">
+      </label>
+      <label>Истекает (UTC)
+        <input type="datetime-local" name="expires_at">
+      </label>
+    </div>
+    <label>Применяется к тарифам (через запятую, пусто = все)
+      <input type="text" name="applies_to" placeholder="1m,3m,6m" value="">
+    </label>
+    <small class="dim">Доступные коды:
+      {% for t in tariffs %}<code>{{ t.code }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+    </small>
+    <button type="submit">Создать</button>
+  </form>
+</article>
+
+<article class="card">
+  <h4>Список ({{ promos|length }})</h4>
+  {% if not promos %}
+  <p class="dim">Пока ни одного промокода. Создай первый выше — например, <code>WELCOME20</code> на 20% скидку.</p>
+  {% else %}
+  <div class="table-scroll">
+  <table class="striped">
+    <thead>
+      <tr>
+        <th>Код</th>
+        <th>Тип</th>
+        <th>Скидка</th>
+        <th>Использований</th>
+        <th>Истекает</th>
+        <th>Тарифы</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in promos %}
+      <tr>
+        <td class="mono"><b>{{ p.code }}</b></td>
+        <td>
+          {% if p.kind == 'percent' %}% скидки
+          {% elif p.kind == 'fixed_rub' %}₽ скидки
+          {% elif p.kind == 'days' %}бонус дни
+          {% else %}{{ p.kind }}{% endif %}
+        </td>
+        <td>
+          {% if p.kind == 'percent' %}−{{ p.value }}%
+          {% elif p.kind == 'fixed_rub' %}−{{ p.value }} ₽
+          {% elif p.kind == 'days' %}+{{ p.value }} дн
+          {% endif %}
+        </td>
+        <td>
+          {{ p.used_count }}{% if p.max_uses %} / {{ p.max_uses }}{% else %} / ∞{% endif %}
+          {% if p.max_uses_per_user > 1 %}<small class="dim">(до {{ p.max_uses_per_user }}/юзер)</small>{% endif %}
+        </td>
+        <td>
+          {% if p.expires_at %}<small>{{ p.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC</small>
+          {% else %}<span class="dim">∞</span>{% endif %}
+        </td>
+        <td>
+          {% if p.applies_to %}<small class="mono">{{ p.applies_to }}</small>
+          {% else %}<span class="dim">все</span>{% endif %}
+        </td>
+        <td>
+          {% if p.is_active %}<span class="tag tag-green">активен</span>
+          {% else %}<span class="tag">выкл</span>{% endif %}
+        </td>
+        <td><a href="/promos/{{ p.id }}" role="button" class="small outline">Открыть</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</article>
+{% endblock %}

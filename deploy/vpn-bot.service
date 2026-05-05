@@ -1,0 +1,24 @@
+[Unit]
+Description=VPN Bot (@ondollar_bot) — AmneziaWG Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vpnbot
+Group=vpnbot
+WorkingDirectory=/opt/vpn_bot
+Environment="PATH=/opt/vpn_bot/.venv/bin:/usr/bin:/bin"
+ExecStart=/opt/vpn_bot/.venv/bin/python -m bot.main
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Жёсткие лимиты (необязательно, но приятно)
+LimitNOFILE=65535
+MemoryHigh=512M
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

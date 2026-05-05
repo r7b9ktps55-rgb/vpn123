@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}База данных — VPN Admin{% endblock %}
+{% block content %}
+<h2>База данных</h2>
+
+<p class="dim">Сырой просмотр таблиц SQLite. Поиск по строковым колонкам или по id (если ввести число).</p>
+
+<div class="cards grid-4">
+{% for s in summary %}
+<article class="card">
+  <small>{{ s.name }}</small>
+  <h3>{{ s.count }}</h3>
+  <a href="/db/{{ s.name }}" role="button" class="outline small">Открыть</a>
+  <a href="/db/{{ s.name }}/export.csv" role="button" class="outline small">CSV</a>
+</article>
+{% endfor %}
+</div>
+{% endblock %}

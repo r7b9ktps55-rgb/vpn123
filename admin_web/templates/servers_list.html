@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Серверы — VPN Admin{% endblock %}
+{% block content %}
+<h2>Серверы</h2>
+{% if flash %}<article class="card error-box">{{ flash }}</article>{% endif %}
+
+<article class="card">
+  <h4>➕ Добавить сервер</h4>
+  <p class="dim">
+    После добавления нажми «Test connection» чтобы убедиться что SSH работает,
+    затем — если AmneziaWG ещё не стоит — кнопкой «Install AmneziaWG» прокинь установку через apt.
+  </p>
+  <form method="post" action="/servers/create">
+    <div class="grid-2">
+      <label>Название
+        <input type="text" name="name" required maxlength="64" placeholder="🇳🇱 Нидерланды">
+      </label>
+      <label>IP / hostname
+        <input type="text" name="host" required maxlength="128" placeholder="1.2.3.4">
+      </label>
+    </div>
+    <div class="grid-3">
+      <label>SSH-порт
+        <input type="number" name="ssh_port" value="22" min="1" max="65535" required>
+      </label>
+      <label>SSH-юзер
+        <input type="text" name="ssh_user" value="root">
+      </label>
+      <label>SSH-аутентификация
+        <select name="ssh_auth" required onchange="toggleAuth(this.value)">
+          <option value="password" selected>Пароль</option>
+          <option value="key">Ключ</option>
+        </select>
+      </label>
+    </div>
+    <label class="auth-password">SSH-пароль
+      <input type="password" name="ssh_password" autocomplete="new-password" placeholder="••••••••">
+    </label>
+    <label class="auth-key" style="display:none">Путь к SSH-ключу на сервере бота
+      <input type="text" name="ssh_key_path" placeholder="/root/.ssh/id_ed25519">
+    </label>
+
+    <details>
+      <summary>AmneziaWG настройки (по умолчанию подходят для свежей установки)</summary>
+      <div class="grid-2">
+        <label>Endpoint (для клиентов)
+          <input type="text" name="awg_endpoint" placeholder="оставь пустым → host:51820">
+        </label>
+        <label>Интерфейс
+          <input type="text" name="awg_interface" value="awg0">
+        </label>
+        <label>Путь к awg-конфигу
+          <input type="text" name="awg_config_path" value="/etc/amnezia/amneziawg/awg0.conf">
+        </label>
+        <label>DNS для клиентов
+          <input type="text" name="awg_client_dns" value="1.1.1.1, 1.0.0.1">
+        </label>
+        <label>Подсеть AWG
+          <input type="text" name="awg_subnet" value="10.8.0.0/24">
+        </label>
+        <label>Лимит ключей (∞ если пусто)
+          <input type="text" name="max_keys" placeholder="">
+        </label>
+      </div>
+    </details>
+
+    <div class="grid-2">
+      <label>
+        <input type="checkbox" name="is_visible" value="1" checked> Показывать юзеру в меню выбора локации
+      </label>
+      <label>Заметки
+        <input type="text" name="notes" maxlength="512">
+      </label>
+    </div>
+
+    <label style="display:block;margin:1rem 0">
+      <input type="checkbox" name="auto_provision" value="1" checked>
+      🚀 Сразу настроить сервер (установить AmneziaWG + конфиг)
+    </label>
+    <button type="submit">Добавить сервер</button>
+  </form>
+</article>
+
+<article class="card">
+  <h4>Список ({{ rows|length }})</h4>
+  {% if not rows %}
+  <p class="dim">Пока ни одного сервера. Если только что обновили админку — после рестарта бот должен был
+    автоматически создать сервер из текущих настроек .env. Проверь логи.</p>
+  {% else %}
+  <div class="table-scroll">
+  <table class="striped">
+    <thead>
+      <tr>
+        <th>Название</th>
+        <th>Host</th>
+        <th>Auth</th>
+        <th>Endpoint</th>
+        <th>Ключей</th>
+        <th>Лимит</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      {% set s = r.server %}
+      <tr>
+        <td>
+          <b>{{ s.name }}</b>
+          {% if s.is_default %}<span class="tag tag-yellow">default</span>{% endif %}
+        </td>
+        <td class="mono">{{ s.host }}:{{ s.ssh_port }}</td>
+        <td>{{ s.ssh_auth }}</td>
+        <td class="mono"><small>{{ s.awg_endpoint }}</small></td>
+        <td>{{ r.keys }}</td>
+        <td>{% if s.max_keys %}{{ s.max_keys }}{% else %}∞{% endif %}</td>
+        <td>
+          {% if s.is_active %}<span class="tag tag-green">active</span>{% else %}<span class="tag tag-red">off</span>{% endif %}
+          {% if s.is_visible %}<span class="tag tag-green">видим</span>{% else %}<span class="tag">скрыт</span>{% endif %}
+        </td>
+        <td><a href="/servers/{{ s.id }}" role="button" class="small outline">Открыть</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</article>
+
+<script>
+function toggleAuth(v) {
+  document.querySelectorAll('.auth-password').forEach(e => e.style.display = (v === 'password' ? '' : 'none'));
+  document.querySelectorAll('.auth-key').forEach(e => e.style.display = (v === 'key' ? '' : 'none'));
+}
+</script>
+{% endblock %}

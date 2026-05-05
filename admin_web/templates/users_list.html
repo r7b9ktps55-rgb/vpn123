@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Пользователи — VPN Admin{% endblock %}
+{% block content %}
+<h2>Пользователи <small class="dim">{{ total }}</small></h2>
+
+<form method="get" action="/users" class="filter-bar">
+  <input type="search" name="q" placeholder="id, @username или имя" value="{{ q }}">
+  <select name="filter">
+    <option value="all" {% if filter == "all" %}selected{% endif %}>Все</option>
+    <option value="active" {% if filter == "active" %}selected{% endif %}>С активной подпиской</option>
+    <option value="banned" {% if filter == "banned" %}selected{% endif %}>Забаненные</option>
+    <option value="trial" {% if filter == "trial" %}selected{% endif %}>Триал использован</option>
+  </select>
+  <button type="submit">Фильтр</button>
+</form>
+
+<table class="striped">
+  <thead>
+    <tr><th>ID</th><th>TG ID</th><th>Имя · @ник</th><th>Статус</th><th>Осталось дней</th><th>Создан</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.u.id }}</td>
+      <td class="mono">{{ r.u.tg_id }}</td>
+      <td>{{ r.u.first_name or '—' }} · @{{ r.u.username or '—' }}</td>
+      <td>
+        {% if r.u.is_banned %}<span class="tag tag-red">Бан</span>
+        {% elif r.sub %}<span class="tag tag-green">Активна</span>
+        {% elif r.u.trial_used %}<span class="tag tag-yellow">Триал</span>
+        {% else %}<span class="tag">Новый</span>{% endif %}
+      </td>
+      <td>{{ r.days_left if r.days_left is not none else '—' }}</td>
+      <td class="mono dim">{{ r.u.created_at.strftime('%Y-%m-%d') if r.u.created_at else '' }}</td>
+      <td><a href="/users/{{ r.u.id }}" role="button" class="outline small">Открыть</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<nav class="pager">
+  {% if has_prev %}<a href="?q={{ q }}&filter={{ filter }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="dim">Стр. {{ page }}</span>
+  {% if has_next %}<a href="?q={{ q }}&filter={{ filter }}&page={{ page + 1 }}">Вперёд →</a>{% endif %}
+</nav>
+{% endblock %}

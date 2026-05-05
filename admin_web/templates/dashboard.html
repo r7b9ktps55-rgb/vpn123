@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Дашборд — VPN Admin{% endblock %}
+{% block content %}
+<h2>Дашборд</h2>
+
+<div class="cards grid-4">
+  <article class="card"><small>Всего юзеров</small><h3>{{ counts.total }}</h3></article>
+  <article class="card"><small>С активной подпиской</small><h3>{{ counts.with_active_sub }}</h3></article>
+  <article class="card"><small>Триал использован</small><h3>{{ counts.trial_used }}</h3></article>
+  <article class="card"><small>Забанено</small><h3>{{ counts.banned }}</h3></article>
+</div>
+
+<div class="cards grid-2">
+  <article class="card"><small>Активных ключей</small><h3>{{ counts.active_keys }}</h3></article>
+  <article class="card">
+    <small>Выручка</small>
+    {% if revenue %}
+      {% for cur, cnt, amt in revenue %}
+        <div>
+          <strong>
+            {% if cur == "XTR" %}{{ amt }} ⭐
+            {% elif cur == "RUB" %}{{ (amt|default(0)) / 100 }} ₽
+            {% else %}{{ amt }} {{ cur }}{% endif %}
+          </strong>
+          <small class="dim">· {{ cnt }} платежей</small>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="dim">Пока ничего</p>
+    {% endif %}
+  </article>
+</div>
+
+<div class="cards grid-2">
+  <article class="card">
+    <small>Регистрации за 14 дней</small>
+    <div style="position:relative;height:200px;"><canvas id="regChart"></canvas></div>
+  </article>
+  <article class="card">
+    <small>Выручка RUB за 30 дней</small>
+    <div style="position:relative;height:200px;"><canvas id="revChart"></canvas></div>
+  </article>
+</div>
+
+{% if server %}
+<article class="card">
+  <h4>Сервер</h4>
+  <div class="grid-3">
+    <div><small>Uptime</small><br><strong>{{ server.uptime }}</strong></div>
+    <div><small>RAM</small><br><strong>{{ server.mem_used_mb }} / {{ server.mem_total_mb }} МБ</strong></div>
+    <div><small>Диск</small><br><strong>{{ server.disk_used_gb }}/{{ server.disk_total_gb }} ГБ ({{ server.disk_used_pct }}%)</strong></div>
+    <div><small>AWG статус</small><br><strong>{{ server.awg_status }}</strong></div>
+    <div><small>Пиров всего</small><br><strong>{{ server.awg_peers_total }}</strong></div>
+    <div><small>Активных</small><br><strong>{{ server.awg_peers_active }}</strong></div>
+  </div>
+</article>
+{% endif %}
+
+<article class="card">
+  <h4>Платежи по методам</h4>
+  {% if by_method %}
+  <table>
+    <thead><tr><th>Метод</th><th>Кол-во</th><th>Сумма</th></tr></thead>
+    <tbody>
+      {% for m, c, a in by_method %}
+      <tr><td>{{ m }}</td><td>{{ c }}</td><td>{{ a }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="dim">Нет данных</p>
+  {% endif %}
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.addEventListener('load', () => {
+  const regLabels = {{ reg_labels | tojson }};
+  const regData = {{ reg_data | tojson }};
+  const revLabels = {{ rev_labels | tojson }};
+  const revData = {{ rev_data | tojson }};
+  const opts = { plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false };
+
+  if (window.Chart && document.getElementById('regChart')) {
+    new Chart(document.getElementById('regChart'), {
+      type: 'bar',
+      data: { labels: regLabels, datasets: [{ data: regData, backgroundColor: '#7aa2f7' }] },
+      options: opts
+    });
+  }
+  if (window.Chart && document.getElementById('revChart')) {
+    new Chart(document.getElementById('revChart'), {
+      type: 'line',
+      data: { labels: revLabels, datasets: [{ data: revData, borderColor: '#9ece6a', backgroundColor: 'rgba(158,206,106,.2)', tension: .3, fill: true }] },
+      options: opts
+    });
+  }
+});
+</script>
+{% endblock %}

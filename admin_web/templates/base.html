@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}VPN Admin{% endblock %}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="https://unpkg.com/htmx.org@2.0.3" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" defer></script>
+</head>
+<body>
+<nav class="topbar">
+  <a href="/" class="brand">
+    <span class="brand-mark">⚡</span>
+    <span>VPN Admin</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/" class="{% if path == '/' %}active{% endif %}">Дашборд</a></li>
+    <li><a href="/users" class="{% if path.startswith('/users') %}active{% endif %}">Юзеры</a></li>
+    <li><a href="/payments" class="{% if path.startswith('/payments') %}active{% endif %}">Платежи</a></li>
+    <li><a href="/server" class="{% if path == '/server' or path.startswith('/server/') %}active{% endif %}">Метрики</a></li>
+    <li><a href="/servers" class="{% if path == '/servers' or path.startswith('/servers/') %}active{% endif %}">Серверы</a></li>
+    <li><a href="/broadcast" class="{% if path.startswith('/broadcast') %}active{% endif %}">Рассылка</a></li>
+    <li><a href="/tariffs" class="{% if path.startswith('/tariffs') %}active{% endif %}">Тарифы</a></li>
+    <li><a href="/promos" class="{% if path.startswith('/promos') %}active{% endif %}">Промо</a></li>
+    <li><a href="/db" class="{% if path.startswith('/db') %}active{% endif %}">База</a></li>
+    <li><a href="/logs" class="{% if path.startswith('/logs') %}active{% endif %}">Логи</a></li>
+  </ul>
+  <ul class="nav-user">
+    <li class="user-name"><small class="dim">{{ user }}</small></li>
+    <li><a href="/logout" class="logout-btn">Выйти</a></li>
+  </ul>
+</nav>
+<main class="container">
+{% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>
